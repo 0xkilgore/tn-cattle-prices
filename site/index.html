@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Middle Tennessee Cattle Prices</title>
+<meta name="description" content="Weekly auction prices at Carthage (Smith County) and nearby Tennessee barns, from USDA Market News.">
+<style>
+.viz-root{
+  color-scheme:light;
+  --surface-0:#f6f5f2; --surface-1:#ffffff; --border:#e4e2dc; --grid:#ecebe6;
+  --text-primary:#191919; --text-secondary:#666666; --accent:#257de0;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600;
+  --up:#008a17; --down:#c8383a;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])) .viz-root{
+    color-scheme:dark;
+    --surface-0:#111111; --surface-1:#191919; --border:#2e2e2e; --grid:#262626;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --accent:#338ced;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#d28e05;
+    --up:#0aac23; --down:#eb6263;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.viz-root{background:var(--surface-0);color:var(--text-primary);min-height:100vh;padding:28px 18px 60px}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--text-secondary);margin:0 0 22px}
+.muted{color:var(--text-secondary)}
+.small{font-size:13px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px}
+.mk{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px}
+.mk .name{font-weight:600;display:flex;align-items:center;gap:8px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.mk .big{font-size:22px;font-weight:650;margin-top:6px}
+.mk p{margin:6px 0 0;font-size:13px;color:var(--text-secondary)}
+.home{outline:2px solid var(--accent);outline-offset:-2px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--text-secondary);font-weight:600;vertical-align:bottom}
+tr.grp td{font-weight:650;padding-top:14px;border-bottom:none}
+td.homecol,th.homecol{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+td .d{display:block;font-size:11px;color:var(--text-secondary)}
+.scroll{overflow-x:auto}
+.filters{display:flex;flex-wrap:wrap;gap:10px 18px;margin:10px 0 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--text-primary);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--text-primary);color:var(--surface-1)}
+.seg button:disabled{opacity:.35;cursor:default}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+#chart{position:relative}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;min-width:170px;z-index:2}
+.tip .row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .row b{font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--text-secondary);margin-top:8px}
+details summary{cursor:pointer;font-size:14px;color:var(--text-secondary);margin-top:10px}
+@media (max-width:600px){h1{font-size:22px}.cards{grid-template-columns:1fr 1fr}.mk p{display:none}.viz-root{padding:18px 10px 40px}.card{padding:14px 10px}th,td{padding:6px 6px}}
+footer{font-size:13px;color:var(--text-secondary);margin-top:28px}
+footer a{color:inherit}
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <h1>Middle Tennessee Cattle Prices</h1>
+  <p class="sub">Weekly auction results for Carthage (Smith County) and nearby barns, from USDA Market News reporters on the sale floor. <span id="updated"></span></p>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="card">
+    <h2>Latest prices by barn</h2>
+    <p class="muted small" style="margin:0 0 10px">$/cwt (per 100 lb) for feeders and cull cattle; $/head for bred cows and pairs. Medium &amp; Large #1-2, head-weighted average. Each barn's most recent sale.</p>
+    <div class="scroll"><table id="latest"></table></div>
+  </div>
+
+  <div class="card">
+    <h2 id="chartTitle">Price history</h2>
+    <div class="filters" role="toolbar" aria-label="Chart filters">
+      <div class="seg" id="fClass"></div>
+      <div class="seg" id="fBand"></div>
+      <div class="seg" id="fGrade"></div>
+      <div class="seg" id="fRange"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="chart"><div class="tip" id="tip"></div></div>
+    <p class="note" id="gapNote"></p>
+    <details><summary>Show as table</summary><div class="scroll"><table id="histTable"></table></div></details>
+  </div>
+
+  <div class="card">
+    <h2>Barns on this page</h2>
+    <p class="muted small" style="margin:0 0 10px">Every barn here has a USDA Market News reporter on the sale floor. Miles are straight-line from Carthage.</p>
+    <div class="scroll"><table id="barns"></table></div>
+    <h2 style="margin-top:22px">Nearby barns not on this page yet</h2>
+    <p class="muted small" style="margin:0 0 10px">Also USDA-reported. You can see their latest sales on <a href="https://salebarnreport.com/barns/smith-county-commission-co-carthage-tn/" style="color:inherit">SaleBarnReport</a>.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Barn</th><th>Miles</th><th>Sale day</th></tr></thead>
+      <tbody>
+        <tr><td>Blue Grass Stockyards · Albany, KY</td><td>54</td><td>Wed</td></tr>
+        <tr><td>Farmers Regional Livestock · Glasgow, KY</td><td>52</td><td>Mon</td></tr>
+        <tr><td>Cattleman's Livestock · Bowling Green, KY</td><td>57</td><td>Mon</td></tr>
+        <tr><td>Mid-South Livestock · Unionville, TN (Bedford Co.)</td><td>56</td><td>Mon</td></tr>
+        <tr><td>Columbia Livestock Center (UPI) · Columbia, TN</td><td>75</td><td>Wed</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Small local sales that USDA doesn't cover aren't anywhere online; for those, check the barn's own Facebook page or call.</p>
+  </div>
+
+  <div class="card">
+    <h2>How to read the prices</h2>
+    <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">
+      <li><b>$/cwt</b> means dollars per 100 lb of live weight. A 550 lb steer at $400/cwt brings about 5.5 × $400 = <b>$2,200</b>.</li>
+      <li><b>Feeder cattle</b> are calves and yearlings sold to be grown out (steers, heifers, young bulls), grouped here by 100 lb weight class. Lighter calves bring more per pound.</li>
+      <li><b>#1-2 / #2-3</b> is USDA's muscling grade. #1-2 is the better-muscled, typical good calf; #2-3 is thinner-muscled and sells lower.</li>
+      <li><b>Cull cows</b> are cows sold for slaughter, graded by fat. <b>Breaker</b> = fattest, <b>Boner</b> = average, <b>Lean</b> = thin. Breakers and Boners usually bring the most.</li>
+      <li><b>Bred cows and pairs</b> are priced per head, not per pound.</li>
+      <li>Each number is the head-weighted average of every lot USDA reported in that class at that sale. Thin or fleshy lots are left out, since they'd skew the average.</li>
+    </ul>
+  </div>
+
+  <footer>
+    Source: USDA AMS Livestock, Poultry &amp; Grain Market News with the Tennessee Dept. of Agriculture. Weighted-average auction reports:
+    <a href="https://mymarketnews.ams.usda.gov/viewReport/2062">Carthage</a> ·
+    <a href="https://mymarketnews.ams.usda.gov/viewReport/2071">Lafayette</a> ·
+    <a href="https://mymarketnews.ams.usda.gov/viewReport/3675">McMinnville</a> ·
+    <a href="https://mymarketnews.ams.usda.gov/viewReport/2061">Crossville</a>.
+    Prices are head-weighted averages of reported lots; thin/fleshy lots excluded. Not every class sells every week.
+  </footer>
+</div>
+
+<script>
+const COLORS = {"2062":"var(--series-1)","2071":"var(--series-2)","3675":"var(--series-3)","2061":"var(--series-4)"};
+const ORDER = ["2062","2071","3675","2061"];
+const CLASSES = [
+  {k:"steers", label:"Steers", bands:true},
+  {k:"heifers", label:"Heifers", bands:true},
+  {k:"bulls", label:"Feeder bulls", bands:true},
+  {k:"cows", label:"Cull cows", grades:["breaker","boner","lean"]},
+  {k:"slbulls", label:"Slaughter bulls"},
+  {k:"bredcows", label:"Bred cows", perHead:true},
+];
+const BANDS = ["300-399","400-499","500-599","600-699","700-799","800-899"];
+const RANGES = [["6M",183],["1Y",366],["3Y",1096],["All",1e6]];
+const state = {cls:"steers", band:"500-599", grade:"1", cowGrade:"boner", range:"All"};
+let D;
+const $ = id => document.getElementById(id);
+const fmt = (v, head) => head ? "$" + Math.round(v).toLocaleString() : "$" + v.toFixed(2);
+const fmtDate = d => new Date(d + "T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+const town = m => D.markets[m].town;
+
+fetch("data.json").then(r => r.json()).then(d => { D = d; init(); });
+
+function init(){
+  $("updated").textContent = "Updated " + fmtDate(D.updated) + ".";
+  renderCards(); renderLatest(); renderFilters(); renderChart(); renderBarns();
+  new ResizeObserver(() => renderChart()).observe($("chart"));
+}
+
+function renderCards(){
+  $("cards").innerHTML = ORDER.map(m => {
+    const k = D.markets[m], l = D.latest[m] || {};
+    return `<div class="mk ${k.home ? "home" : ""}">
+      <div class="name"><span class="sw" style="background:${COLORS[m]}"></span>${k.town}${k.home ? " · our barn" : ""}</div>
+      <div class="muted small">${k.name} · ${k.county} Co. · ${k.day} sale</div>
+      <div class="big">${l.receipts ? Number(l.receipts).toLocaleString() + " head" : "—"}</div>
+      <div class="muted small">${l.date ? "Sale of " + fmtDate(l.date) : ""}</div>
+      ${l.summary ? `<p>${l.summary.replace(/</g,"&lt;").slice(0,240)}${l.summary.length > 240 ? "…" : ""}</p>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function renderBarns(){
+  const mon = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", year: "numeric"});
+  $("barns").innerHTML = `<thead><tr><th>Barn</th><th>Miles</th><th>Sale day</th><th>History</th><th>Sales</th><th>Last sale</th><th>USDA report</th></tr></thead><tbody>` +
+    ORDER.map(m => { const k = D.markets[m], l = D.latest[m] || {};
+      return `<tr><td><span class="sw" style="background:${COLORS[m]};margin-right:6px"></span>${k.name} · ${k.town} (${k.county} Co.)</td><td>${k.home ? "home" : k.miles}</td><td>${k.day}</td><td>${l.first ? mon(l.first) + " –" : ""}</td><td>${l.count || ""}</td><td>${l.date ? fmtDate(l.date) : ""}</td><td><a href="https://mymarketnews.ams.usda.gov/viewReport/${m}" style="color:inherit">#${m}</a></td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+function latestVal(key, m){
+  const s = (D.series[key] || {})[m]; const ld = (D.latest[m] || {}).date;
+  if (!s || !s.length || !ld) return null;
+  const last = s[s.length - 1];
+  const age = (new Date(ld) - new Date(last[0])) / 864e5;
+  return age <= 35 ? last : null;   // only show if from the barn's last ~month of sales
+}
+
+function renderLatest(){
+  const head = `<thead><tr><th></th>${ORDER.map(m => `<th class="${D.markets[m].home ? "homecol" : ""}">${town(m)}<br><span style="font-weight:400">${D.latest[m] ? fmtDate(D.latest[m].date) : ""}</span></th>`).join("")}</tr></thead>`;
+  const rows = [];
+  const row = (label, key, perHead) => {
+    const vals = ORDER.map(m => latestVal(key, m));
+    if (vals.every(v => !v)) return;
+    rows.push(`<tr><td>${label}</td>${vals.map((v, i) => {
+      const m = ORDER[i], ld = (D.latest[m] || {}).date;
+      return `<td class="${D.markets[m].home ? "homecol" : ""}">${v ? fmt(v[1], perHead) + (v[0] !== ld ? `<span class="d">${fmtDate(v[0])}</span>` : "") : "—"}</td>`;
+    }).join("")}</tr>`);
+  };
+  for (const c of ["steers","heifers","bulls"]) {
+    rows.push(`<tr class="grp"><td colspan="5">${CLASSES.find(x => x.k === c).label} · #1-2</td></tr>`);
+    for (const b of BANDS) row(b + " lb", `${c}|1|${b}`);
+  }
+  rows.push(`<tr class="grp"><td colspan="5">Slaughter cattle</td></tr>`);
+  row("Cull cows · Breaker", "cows|breaker|all"); row("Cull cows · Boner", "cows|boner|all"); row("Cull cows · Lean", "cows|lean|all");
+  row("Slaughter bulls · #1", "slbulls|1|all");
+  rows.push(`<tr class="grp"><td colspan="5">Replacement ($/head)</td></tr>`);
+  row("Bred cows · #1", "bredcows|1|all", true); row("Bred heifers · #1", "bredheifers|1|all", true); row("Cow-calf pairs · #1", "cow-calfpairs|1|all", true);
+  $("latest").innerHTML = head + "<tbody>" + rows.join("") + "</tbody>";
+}
+
+function seg(el, items, cur, onPick, disabled){
+  el.innerHTML = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}" ${disabled && disabled(v) ? "disabled" : ""}>${l}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) onPick(b.dataset.v); };
+}
+
+function seriesKey(){
+  const c = CLASSES.find(x => x.k === state.cls);
+  if (c.bands) return `${c.k}|${state.grade}|${state.band}`;
+  if (c.grades) return `cows|${state.cowGrade}|all`;
+  return `${c.k}|1|all`;
+}
+
+function renderFilters(){
+  const c = CLASSES.find(x => x.k === state.cls);
+  seg($("fClass"), CLASSES.map(x => [x.k, x.label]), state.cls, v => { state.cls = v; renderFilters(); renderChart(); });
+  if (c.bands) {
+    $("fBand").style.display = ""; $("fGrade").style.display = "";
+    seg($("fBand"), BANDS.map(b => [b, b.replace("-", "–")]), state.band, v => { state.band = v; renderFilters(); renderChart(); },
+        b => !D.series[`${state.cls}|${state.grade}|${b}`]);
+    seg($("fGrade"), [["1","#1-2"],["2","#2-3"]], state.grade, v => { state.grade = v; renderFilters(); renderChart(); });
+  } else if (c.grades) {
+    $("fBand").style.display = ""; $("fGrade").style.display = "none";
+    seg($("fBand"), c.grades.map(g => [g, g[0].toUpperCase() + g.slice(1)]), state.cowGrade, v => { state.cowGrade = v; renderFilters(); renderChart(); });
+  } else { $("fBand").style.display = "none"; $("fGrade").style.display = "none"; }
+  seg($("fRange"), RANGES.map(r => [r[0], r[0]]), state.range, v => { state.range = v; renderFilters(); renderChart(); });
+}
+
+function renderChart(){
+  if (!D) return;
+  const c = CLASSES.find(x => x.k === state.cls), key = seriesKey(), perHead = !!c.perHead;
+  const desc = c.bands ? `${c.label}, ${state.band} lb, #${state.grade === "1" ? "1-2" : "2-3"}` : c.grades ? `Cull cows, ${state.cowGrade}` : c.label;
+  $("chartTitle").textContent = `Price history · ${desc} (${perHead ? "$/head" : "$/cwt"})`;
+  const days = RANGES.find(r => r[0] === state.range)[1];
+  const lastAll = D.updated; const cutoff = new Date(new Date(lastAll) - days * 864e5);
+  const S = ORDER.map(m => ({m, pts: ((D.series[key] || {})[m] || []).filter(p => new Date(p[0]) >= cutoff).map(p => ({t: new Date(p[0] + "T12:00"), d: p[0], v: p[1], h: p[2]}))})).filter(s => s.pts.length);
+  $("legend").innerHTML = S.map(s => `<span><span class="sw" style="background:${COLORS[s.m]}"></span>${town(s.m)}</span>`).join("");
+  const box = $("chart"); const W = Math.max(320, box.clientWidth), H = Math.round(Math.min(420, Math.max(260, W * 0.45)));
+  box.querySelectorAll("svg").forEach(n => n.remove());
+  if (!S.length) { box.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} 80"><text x="0" y="40" fill="var(--text-secondary)">No reported sales for this class in this range.</text></svg>`); $("histTable").innerHTML = ""; return; }
+  const M = {l: 58, r: 92, t: 10, b: 28};
+  const all = S.flatMap(s => s.pts);
+  const t0 = Math.min(...all.map(p => +p.t)), t1 = Math.max(...all.map(p => +p.t));
+  let v0 = Math.min(...all.map(p => p.v)), v1 = Math.max(...all.map(p => p.v));
+  const pad = (v1 - v0) * 0.08 || 10; v0 = Math.max(0, v0 - pad); v1 += pad;
+  const x = t => M.l + (t - t0) / ((t1 - t0) || 1) * (W - M.l - M.r);
+  const y = v => M.t + (1 - (v - v0) / (v1 - v0)) * (H - M.t - M.b);
+  const ticks = niceTicks(v0, v1, 5);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${desc} price by barn over time">`;
+  for (const tv of ticks) svg += `<line x1="${M.l}" x2="${W - M.r}" y1="${y(tv)}" y2="${y(tv)}" stroke="var(--grid)"/><text x="${M.l - 8}" y="${y(tv) + 4}" text-anchor="end" font-size="12" fill="var(--text-secondary)">${perHead ? "$" + tv.toLocaleString() : "$" + tv}</text>`;
+  for (const tt of timeTicks(t0, t1, W)) svg += `<text x="${x(tt.t)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${tt.l}</text>`;
+  let gap = false; const labels = [];
+  for (const s of S) {
+    let d = "", prev = null;
+    for (const p of s.pts) {
+      const brk = !prev || (p.t - prev.t) / 864e5 > 70; if (prev && brk) gap = true;
+      d += (brk ? "M" : "L") + x(p.t).toFixed(1) + "," + y(p.v).toFixed(1); prev = p;
+    }
+    svg += `<path d="${d}" fill="none" stroke="${COLORS[s.m]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const lp = s.pts[s.pts.length - 1];
+    svg += `<circle cx="${x(lp.t)}" cy="${y(lp.v)}" r="4" fill="${COLORS[s.m]}" stroke="var(--surface-1)" stroke-width="2"/>`;
+    labels.push({m: s.m, y: y(lp.v), x: x(lp.t)});
+  }
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 15) labels[i].y = labels[i - 1].y + 15;
+  for (const L of labels) svg += `<text x="${W - M.r + 8}" y="${L.y + 4}" font-size="12" fill="var(--text-primary)">${town(L.m)}</text>`;
+  svg += `<line id="xh" y1="${M.t}" y2="${H - M.b}" stroke="var(--text-secondary)" stroke-dasharray="3 3" visibility="hidden"/><g id="hd"></g>`;
+  svg += `<rect x="${M.l}" y="${M.t}" width="${W - M.l - M.r}" height="${H - M.t - M.b}" fill="transparent" id="hit"/></svg>`;
+  box.insertAdjacentHTML("afterbegin", svg);
+  $("gapNote").textContent = gap ? "Gaps in a line mean no USDA report was found for those weeks. Lafayette and McMinnville are missing most of Oct 2025 – Nov 2026." : "";
+
+  const hit = box.querySelector("#hit"), xh = box.querySelector("#xh"), hd = box.querySelector("#hd"), tip = $("tip");
+  const move = ev => {
+    const r = box.querySelector("svg").getBoundingClientRect(); const sx = (ev.clientX - r.left) * W / r.width;
+    const t = t0 + (sx - M.l) / (W - M.l - M.r) * (t1 - t0);
+    let best = null;
+    for (const s of S) for (const p of s.pts) { const dd = Math.abs(p.t - t); if (!best || dd < best.dd) best = {dd, p}; }
+    const tx = best.p.t; const near = S.map(s => ({m: s.m, p: s.pts.reduce((a, b) => Math.abs(b.t - tx) < Math.abs(a.t - tx) ? b : a)})).filter(o => Math.abs(o.p.t - tx) / 864e5 <= 4);
+    xh.setAttribute("x1", x(tx)); xh.setAttribute("x2", x(tx)); xh.setAttribute("visibility", "visible");
+    hd.innerHTML = near.map(o => `<circle cx="${x(o.p.t)}" cy="${y(o.p.v)}" r="5" fill="${COLORS[o.m]}" stroke="var(--surface-1)" stroke-width="2"/>`).join("");
+    tip.innerHTML = `<div class="muted" style="margin-bottom:4px">Week of ${fmtDate(best.p.d)}</div>` + near.sort((a, b) => b.p.v - a.p.v).map(o => `<div class="row"><span><span class="sw" style="background:${COLORS[o.m]}"></span> ${town(o.m)} <span class="muted">${o.p.h} hd</span></span><b>${fmt(o.p.v, perHead)}</b></div>`).join("");
+    tip.style.display = "block";
+    const px = x(tx) * r.width / W; tip.style.left = Math.min(px + 14, r.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+  };
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); hd.innerHTML = ""; });
+
+  const dates = [...new Set(all.map(p => p.d))].sort().reverse();
+  const look = Object.fromEntries(S.map(s => [s.m, Object.fromEntries(s.pts.map(p => [p.d, p]))]));
+  $("histTable").innerHTML = `<thead><tr><th>Sale date</th>${S.map(s => `<th>${town(s.m)}</th>`).join("")}</tr></thead><tbody>` +
+    dates.map(d => `<tr><td>${fmtDate(d)}</td>${S.map(s => { const p = look[s.m][d]; return `<td>${p ? fmt(p.v, perHead) + ` <span class="muted small">(${p.h})</span>` : ""}</td>`; }).join("")}</tr>`).join("") + "</tbody>";
+}
+
+function niceTicks(a, b, n){
+  const step0 = (b - a) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= step0);
+  const out = []; for (let v = Math.ceil(a / step) * step; v <= b; v += step) out.push(Math.round(v)); return out;
+}
+function timeTicks(t0, t1, W){
+  const span = (t1 - t0) / 864e5, out = [], d = new Date(t0); d.setDate(1);
+  const stepM = span > 1500 ? 12 : span > 700 ? 6 : span > 300 ? 3 : 1;
+  if (stepM === 12) d.setMonth(0);
+  while (+d <= t1) { if (+d >= t0) out.push({t: +d, l: stepM === 12 ? d.getFullYear() : d.toLocaleDateString("en-US", {month: "short", year: "2-digit"})}); d.setMonth(d.getMonth() + stepM); }
+  return out;
+}
+</script>
+</body>
+</html>

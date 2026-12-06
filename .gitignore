@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.vercel/
+site/.vercel/
+deploy.err
+.DS_Store
+.env*
