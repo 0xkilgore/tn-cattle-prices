@@ -46113,3 +46113,5 @@ market,date,kind,cls,grade,head,wt,price,unit,note
 2062,2026-12-05,slaughter,COWS,Lean 85-90%,7,1089,106.96,cwt,Average
 2062,2026-12-05,slaughter,COWS,Lean 85-90%,6,1028,96.94,cwt,Low
 2062,2026-12-05,slaughter,BULLS,1,8,1764,168.29,cwt,Average
+3675,2026-12-07,feeder,STEERS,Medium and Large 1,58,891,309.5,cwt,Value Added
+3675,2026-12-07,feeder,STEERS,Medium and Large 1-2,56,876,304.75,cwt,
